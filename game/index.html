@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amberfield Farm — a tiny farming game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #2e2118; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #3a2a18;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #frame {
+    position: relative;
+    width: 1280px;
+    height: 800px;
+    max-width: 100vw;
+    max-height: 100vh;
+    aspect-ratio: 1280 / 800;
+    overflow: hidden;
+    background: #7fae4e;
+  }
+  #game-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 14px;
+    background: rgba(253, 243, 208, 0.94);
+    border-bottom: 3px solid #8a5a2e;
+    font-size: 15px;
+    font-weight: 600;
+    z-index: 5;
+  }
+  #hud { top: 0; flex-wrap: wrap; }
+  #hud .spacer { flex: 1; }
+  #hud-timer {
+    width: 140px;
+    height: 10px;
+    background: #d8c9a0;
+    border: 1px solid #8a5a2e;
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  #hud-timer-fill {
+    display: block;
+    height: 100%;
+    width: 100%;
+    background: #e8892a;
+  }
+  #hud .goal { color: #8a5a2e; font-size: 13px; }
+  #hud .goal.done { color: #3f7d33; }
+  #toolbar {
+    bottom: 0;
+    border-bottom: none;
+    border-top: 3px solid #8a5a2e;
+    justify-content: center;
+  }
+  #toolbar button {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 8px 12px;
+    border: 2px solid #8a5a2e;
+    border-radius: 8px;
+    background: #fff8e6;
+    color: #3a2a18;
+    cursor: pointer;
+  }
+  #toolbar button:hover { background: #ffe9a8; }
+  #toolbar button.selected {
+    background: #e8892a;
+    color: #fff;
+    border-color: #6b4423;
+  }
+  #toolbar button:disabled { opacity: 0.45; cursor: default; }
+  #toolbar .sep { width: 2px; height: 28px; background: #c9a06b; }
+  #toolbar-tool { font-size: 14px; min-width: 190px; text-align: center; }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(46, 33, 24, 0.45);
+    z-index: 10;
+  }
+  .panel {
+    background: #fdf3d0;
+    border: 4px solid #8a5a2e;
+    border-radius: 14px;
+    padding: 28px 36px;
+    max-width: 620px;
+    text-align: center;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  }
+  .panel h1 { font-size: 42px; color: #c65b3f; margin-bottom: 6px; }
+  .panel h2 { font-size: 26px; color: #6b4423; margin-bottom: 12px; }
+  .panel p { font-size: 16px; line-height: 1.5; margin-bottom: 10px; }
+  .panel .controls { font-size: 14px; text-align: left; margin: 12px auto 4px; max-width: 480px; }
+  .panel .start { font-size: 20px; font-weight: 800; color: #3f7d33; margin-top: 14px; }
+  #shop-panel { display: none; }
+  #shop-panel .panel { text-align: left; max-width: 640px; }
+  #shop-panel h2 { text-align: center; }
+  .shop-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid #d8c9a0;
+    font-size: 15px;
+  }
+  .shop-row button {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border: 2px solid #8a5a2e;
+    border-radius: 8px;
+    background: #fff8e6;
+    cursor: pointer;
+  }
+  .shop-row button:disabled { opacity: 0.45; cursor: default; }
+  #shop-panel .shop-foot { display: flex; gap: 10px; margin-top: 14px; justify-content: center; }
+  #shop-panel .shop-foot button {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 9px 16px;
+    border: 2px solid #8a5a2e;
+    border-radius: 8px;
+    background: #e8892a;
+    color: #fff;
+    cursor: pointer;
+  }
+  #shop-message { text-align: center; margin-top: 10px; min-height: 20px; font-weight: 600; }
+  #pause-note {
+    display: none;
+    position: absolute;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(253, 243, 208, 0.95);
+    border: 3px solid #8a5a2e;
+    border-radius: 10px;
+    padding: 10px 22px;
+    font-size: 20px;
+    font-weight: 800;
+    z-index: 8;
+  }
+</style>
+</head>
+<body>
+<div id="frame">
+  <canvas id="game-canvas" width="1280" height="800"></canvas>
+
+  <div id="hud" class="bar">
+    <span id="hud-day">Day 1 — Spring</span>
+    <span id="hud-weather">☀ Sunny</span>
+    <span id="hud-timer" title="Time left in the day"><span id="hud-timer-fill"></span></span>
+    <span id="hud-coins">🪙 40 coins</span>
+    <span class="spacer"></span>
+    <span id="hud-seeds">Seeds:</span>
+    <span id="hud-harvest">Harvest:</span>
+    <span id="hud-eggs">🥚 Eggs 0</span>
+    <span id="hud-goal" class="goal">Goal: Earn 500 coins before Autumn ends</span>
+  </div>
+
+  <div id="toolbar" class="bar">
+    <button class="tool-btn selected" data-tool="hoe">🪏 Hoe (1)</button>
+    <button class="tool-btn" data-tool="seeds">🌱 Seeds (2)</button>
+    <button class="tool-btn" data-tool="water">💧 Water (3)</button>
+    <button class="tool-btn" data-tool="basket">🧺 Basket (4)</button>
+    <span class="sep"></span>
+    <button class="seed-btn selected" data-seed="radish">Radish</button>
+    <button class="seed-btn" data-seed="wheat">Wheat</button>
+    <button class="seed-btn" data-seed="pumpkin">Pumpkin</button>
+    <button class="seed-btn" data-seed="moonberry">Moonberry</button>
+    <span id="toolbar-tool">Tool: Hoe</span>
+    <span class="sep"></span>
+    <button id="btn-end-day">🌙 End Day (Enter)</button>
+    <button id="btn-shop">🏪 Market (B)</button>
+    <button id="btn-mute">🔊 Sound</button>
+    <button id="btn-pause">⏸ Pause (P)</button>
+  </div>
+
+  <div id="pause-note">Paused — press P to resume</div>
+
+  <div id="title-screen" class="overlay">
+    <div class="panel">
+      <h1>🌻 Amberfield Farm</h1>
+      <p>A tiny original farming game. Till the soil, plant seeds, water them,
+      harvest at dawn — and sell the harvest at the Market stall.</p>
+      <p><strong>Goal: Earn 500 coins before Autumn ends.</strong><br>
+      Crops of the season sell for +50% (★ in the HUD). Rain waters everything for free.</p>
+      <div class="controls">
+        <p>🚶 Move — WASD or arrow keys (or click a spot to walk there)</p>
+        <p>🪏 Tools — 1 Hoe · 2 Seeds · 3 Watering Can · 4 Basket (or click the toolbar)</p>
+        <p>🌱 Seeds — click a seed button, or press Q to cycle</p>
+        <p>🐔 Chickens — Pip, Saffron and Mochi lay 1 egg each per day; click a chicken or the egg basket to collect</p>
+        <p>🏪 Market — click the stall or press B: buy seeds, sell harvest, buy upgrades</p>
+        <p>🌙 End Day — Enter (crops grow only on days they were watered)</p>
+        <p>🔊 Mute — M · ⏸ Pause — P</p>
+      </div>
+      <p class="start">Click anywhere to start</p>
+    </div>
+  </div>
+
+  <div id="shop-panel" class="overlay">
+    <div class="panel">
+      <h2>🏪 Amberfield Market</h2>
+      <p id="shop-coins">Coins: 40</p>
+      <h3>Seeds</h3>
+      <div id="shop-seeds"></div>
+      <h3 style="margin-top: 12px;">Upgrades</h3>
+      <div id="shop-upgrades"></div>
+      <div class="shop-foot">
+        <button id="shop-sell">Sell all harvest + eggs</button>
+        <button id="shop-close">Close (B)</button>
+      </div>
+      <p id="shop-message"></p>
+    </div>
+  </div>
+</div>
+
+<script src="src/config.js"></script>
+<script src="src/random.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/world.js"></script>
+<script src="src/animals.js"></script>
+<script src="src/shop.js"></script>
+<script src="src/input.js"></script>
+<script src="src/render.js"></script>
+<script src="src/shots.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
